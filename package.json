@@ -1,0 +1,28 @@
+{
+  "name": "headless-camera-engine",
+  "version": "0.3.1",
+  "type": "module",
+  "description": "UI-free Headless Camera Engine V0.3.1 — Final Reliability and Performance Patch (TypeScript + Rust/WASM)",
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/src/index.js"
+    }
+  },
+  "scripts": {
+    "build:wasm": "cargo build --release --target wasm32-unknown-unknown && cp target/wasm32-unknown-unknown/release/imaging_wasm.wasm pkg/imaging_wasm.wasm",
+    "build:wasm:simd": "RUSTFLAGS='-C target-feature=+simd128' cargo build --release --target wasm32-unknown-unknown --target-dir target-simd && cp target-simd/wasm32-unknown-unknown/release/imaging_wasm.wasm pkg/imaging_wasm_simd.wasm && rm -rf target-simd",
+    "build:ts": "tsc -p tsconfig.json",
+    "build": "npm run build:wasm && npm run build:ts",
+    "test:rust": "cargo test",
+    "test:ts": "npm run build:ts && node --test dist/tests/*.test.js",
+    "test": "npm run test:rust && npm run test:ts",
+    "benchmark": "npm run build:ts && node dist/tests/benchmark.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.3"
+  }
+}
