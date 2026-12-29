@@ -23,7 +23,7 @@
     "verify:browser": "node scripts/verify-browser.mjs"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0",
+    "@types/node": "^18.19.0",
     "typescript": "^5.7.3"
   }
 }
