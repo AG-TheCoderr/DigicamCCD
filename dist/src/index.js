@@ -13,3 +13,6 @@ export * from './encoder.js';
 export * from './capture-manager.js';
 export * from './camera-engine.js';
 export * from './bridge/index.js';
+export * from './skins/registry.js';
+export * from './skins/skin01/skin01-manifest.js';
+export * from './skins/skin01/skin01-adapter.js';

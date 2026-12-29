@@ -95,6 +95,7 @@ export class CameraController {
                 const s = this.session.getState();
                 return s.streamHealth === 'live' && s.operationalReady;
             },
+            hasRecoveryCapacity: () => this.gallery.hasRecoveryCapacity(),
             getDefaultCaptureOptions: () => {
                 const res = this.resolutionFormat.getState();
                 const vf = this.viewfinder.getState();

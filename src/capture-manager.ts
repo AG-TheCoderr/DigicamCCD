@@ -521,12 +521,11 @@ export class CaptureManager {
       try {
         if (this.recorder.state !== 'inactive') {
           this.recorder.stop();
-        } else {
-          void this.finalizeRecording();
         }
       } catch {
-        void this.finalizeRecording();
+        // Ignore recorder.stop() errors during cancellation
       }
+      void this.finalizeRecording();
       return true;
     }
 

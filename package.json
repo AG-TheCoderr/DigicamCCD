@@ -2,7 +2,7 @@
   "name": "headless-camera-engine",
   "version": "0.3.1",
   "type": "module",
-  "description": "UI-free Headless Camera Engine V0.3.1 — Final Reliability and Performance Patch (TypeScript + Rust/WASM)",
+  "description": "UI-free Headless Camera Engine V0.3.1 \u2014 Final Reliability and Performance Patch (TypeScript + Rust/WASM)",
   "main": "./dist/src/index.js",
   "types": "./dist/src/index.d.ts",
   "exports": {
@@ -19,7 +19,8 @@
     "test:rust": "cargo test",
     "test:ts": "npm run build:ts && node --test dist/tests/*.test.js",
     "test": "npm run test:rust && npm run test:ts",
-    "benchmark": "npm run build:ts && node dist/tests/benchmark.js"
+    "benchmark": "npm run build:ts && node dist/tests/benchmark.js",
+    "verify:browser": "node scripts/verify-browser.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

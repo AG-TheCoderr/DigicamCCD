@@ -871,23 +871,36 @@ export class GalleryBridge {
     return this.commitRecord(record, false);
   }
 
+  /**
+   * Returns true if the bounded recovery buffer still has room to retain a failed save.
+   * Once exhausted (unsavedFallbackBytes >= maxUnsavedFallbackBytes), further captures
+   * are blocked upfront rather than risking silent photo loss.
+   */
+  hasRecoveryCapacity(): boolean {
+    return this.unsavedFallbackBytes < this.maxUnsavedFallbackBytes;
+  }
+
+  private async refreshPostCommitMetadata(committedRecord: GalleryStoredRecord): Promise<void> {
+    try {
+      this.totalCount = await this.backend.count();
+    } catch {
+      // Committed write already succeeded; keep optimistic count increment and do not revert save status
+    }
+    try {
+      await this.reconcilePlaybackSelection(this.totalCount);
+    } catch {
+      // Non-fatal metadata refresh failure; photo remains durably persisted
+    }
+    const { bytes: _b, ...summary } = committedRecord;
+    this.latestThumbnail = summary;
+  }
+
   private async commitRecord(
     record: GalleryStoredRecord,
     generateThumbnail: boolean,
   ): Promise<SaveMediaResult> {
     try {
       await this.backend.put(record);
-      this.totalCount = await this.backend.count();
-      const { bytes: _b, ...summary } = record;
-      this.latestThumbnail = summary;
-      await this.reconcilePlaybackSelection(this.totalCount);
-      this.lastError = null;
-      this.onChange();
-
-      if (generateThumbnail) {
-        this.enqueueThumbnail(record.id, record.bytes, record.mimeType);
-      }
-      return { persisted: true, mediaId: record.id };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       this.retainUnsavedFallback(record, message);
@@ -900,6 +913,17 @@ export class GalleryBridge {
         fallbackDownloadId: record.id,
       };
     }
+
+    // Transaction committed: never revert persisted status if metadata refresh fails
+    this.totalCount += 1;
+    this.lastError = null;
+    await this.refreshPostCommitMetadata(record);
+    this.onChange();
+
+    if (generateThumbnail) {
+      this.enqueueThumbnail(record.id, record.bytes, record.mimeType);
+    }
+    return { persisted: true, mediaId: record.id };
   }
 
   private retainUnsavedFallback(record: GalleryStoredRecord, reason: string): void {
@@ -908,12 +932,8 @@ export class GalleryBridge {
       existing.reason = reason;
       return;
     }
-    if (this.unsavedFallbackBytes + record.bytes.byteLength > this.maxUnsavedFallbackBytes) {
-      throw new CameraEngineError(
-        'MEMORY_LIMIT_EXCEEDED',
-        `Unsaved fallback buffer limit (${this.maxUnsavedFallbackBytes} bytes) exceeded; download or discard failed items before retrying`,
-      );
-    }
+    // Always retain an already-accepted encoded result so a photo is never silently lost;
+    // pushing unsavedFallbackBytes >= maxUnsavedFallbackBytes blocks subsequent captures upfront.
     this.unsavedFallbacks.set(record.id, {
       id: record.id,
       record,
@@ -934,18 +954,6 @@ export class GalleryBridge {
     }
     try {
       await this.backend.put(entry.record);
-      this.unsavedFallbacks.delete(mediaId);
-      this.unsavedFallbackBytes = Math.max(0, this.unsavedFallbackBytes - entry.record.bytes.byteLength);
-      this.totalCount = await this.backend.count();
-      const { bytes: _b, ...summary } = entry.record;
-      this.latestThumbnail = summary;
-      await this.reconcilePlaybackSelection(this.totalCount);
-      this.lastError = null;
-      this.onChange();
-      if (entry.record.kind === 'photo') {
-        this.enqueueThumbnail(entry.record.id, entry.record.bytes, entry.record.mimeType);
-      }
-      return { persisted: true, mediaId: entry.record.id };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       entry.reason = message;
@@ -958,6 +966,17 @@ export class GalleryBridge {
         fallbackDownloadId: mediaId,
       };
     }
+
+    this.unsavedFallbacks.delete(mediaId);
+    this.unsavedFallbackBytes = Math.max(0, this.unsavedFallbackBytes - entry.record.bytes.byteLength);
+    this.totalCount += 1;
+    this.lastError = null;
+    await this.refreshPostCommitMetadata(entry.record);
+    this.onChange();
+    if (entry.record.kind === 'photo') {
+      this.enqueueThumbnail(entry.record.id, entry.record.bytes, entry.record.mimeType);
+    }
+    return { persisted: true, mediaId: entry.record.id };
   }
 
   discardFailedSave(mediaId: string): boolean {

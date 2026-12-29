@@ -5,6 +5,7 @@ export declare const MAX_BURST_COUNT = 20;
 export interface ShutterBridgeDeps {
     getDefaultCaptureOptions: () => Partial<StillCaptureOptions>;
     isStreamLive: () => boolean;
+    hasRecoveryCapacity?: () => boolean;
     persistPhoto: (still: StillCaptureResult, profileId: string, preferredMediaId?: string) => Promise<{
         mediaId: string | null;
         persisted: boolean;

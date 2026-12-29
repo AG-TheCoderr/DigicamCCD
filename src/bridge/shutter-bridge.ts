@@ -22,6 +22,7 @@ export const MAX_BURST_COUNT = 20;
 export interface ShutterBridgeDeps {
   getDefaultCaptureOptions: () => Partial<StillCaptureOptions>;
   isStreamLive: () => boolean;
+  hasRecoveryCapacity?: () => boolean;
   persistPhoto: (
     still: StillCaptureResult,
     profileId: string,
@@ -132,9 +133,11 @@ export class ShutterBridge {
       this.phase === 'developing' ||
       this.phase === 'encoding' ||
       this.phase === 'saving';
+    const hasRecovery = this.deps.hasRecoveryCapacity ? this.deps.hasRecoveryCapacity() : true;
     const readyForNextCapture =
       snap.lifecycleState === 'running' &&
       this.deps.isStreamLive() &&
+      hasRecovery &&
       !isBusy &&
       !this.adapter.isRecording &&
       !this.timerActive &&
@@ -181,8 +184,17 @@ export class ShutterBridge {
   onSessionClosing(): void {
     this.adapter.cancelHalfPress();
     this.activeHalfPressSessionId = null;
-    if (this.activeOp && !this.activeOp.acquired) {
-      this.adapter.cancelCapture();
+    if (this.activeOp) {
+      if (this.activeOp.kind === 'video') {
+        const op = this.activeOp;
+        this.activeOp = null;
+        this.activeVideoStopPromise = null;
+        this.phase = 'cancelled';
+        this.deps.onPhase('cancelled', op.gestureId, op.operationId);
+        this.phase = 'idle';
+      } else if (!this.activeOp.acquired) {
+        this.adapter.cancelCapture();
+      }
     }
     this.notify();
   }
@@ -238,6 +250,12 @@ export class ShutterBridge {
       throw new CameraEngineError(
         'INVALID_STATE',
         `Cannot start ${kind}: camera stream is not live or is muted`,
+      );
+    }
+    if (this.deps.hasRecoveryCapacity && !this.deps.hasRecoveryCapacity()) {
+      throw new CameraEngineError(
+        'MEMORY_LIMIT_EXCEEDED',
+        `Cannot start ${kind}: unsaved recovery buffer is full; retry, download, or discard failed saves first`,
       );
     }
     if (this.activeOp !== null || this.adapter.isBusy || this.adapter.isRecording) {

@@ -176,6 +176,13 @@ export declare class GalleryBridge {
     private allocateMediaId;
     saveStill(still: StillCaptureResult, profileId?: string, preferredMediaId?: string): Promise<SaveMediaResult>;
     saveVideo(recording: RecordingResult, preferredMediaId?: string): Promise<SaveMediaResult>;
+    /**
+     * Returns true if the bounded recovery buffer still has room to retain a failed save.
+     * Once exhausted (unsavedFallbackBytes >= maxUnsavedFallbackBytes), further captures
+     * are blocked upfront rather than risking silent photo loss.
+     */
+    hasRecoveryCapacity(): boolean;
+    private refreshPostCommitMetadata;
     private commitRecord;
     private retainUnsavedFallback;
     /**
