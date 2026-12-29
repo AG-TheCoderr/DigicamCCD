@@ -990,3 +990,117 @@ body {
     transition: none !important;
   }
 }
+
+/* Skin 01.1 — The LCD is the camera, not a decorative panel.
+   Author display rules must never override the hidden attribute. */
+.dc-camera [hidden] { display: none !important; }
+
+.dc-camera {
+  overflow: hidden;
+  background: linear-gradient(145deg, #f0eee8 0%, #d0cbc1 44%, #9c968b 100%);
+  border-color: #817b71;
+}
+.dc-top-plate { min-height: 48px; }
+.dc-rear { min-width: 0; }
+.dc-lcd-bezel { min-height: 0; border-radius: 12px; }
+.dc-lcd { isolation: isolate; }
+.dc-menu, .dc-gallery { min-height: 0; overflow: hidden; }
+.dc-state-screen { background: #0a0e14; }
+.dc-state-title { font-size: clamp(13px, 2.8vw, 17px); }
+.dc-state-sub { font-size: 12px; line-height: 1.45; }
+.dc-state-actions { flex-wrap: wrap; justify-content: center; }
+.dc-state-actions .dc-lcd-btn { min-height: 42px; padding: 8px 14px; }
+.dc-menu-list { min-height: 0; overscroll-behavior: contain; }
+.dc-deck { justify-content: space-evenly; min-width: 0; }
+.dc-btn, .dc-zoom-btn { font-size: 12px; }
+.dc-zoom-btn { min-height: 38px; }
+.dc-fn-btn { min-height: 42px; }
+.dc-mode-chip { min-height: 28px; font-size: 10px; }
+.dc-hud { padding: 8px; }
+.dc-pill { background: rgba(5, 10, 15, .68); border-color: rgba(255,255,255,.22); }
+.dc-btn-shutter { letter-spacing: .08em; }
+
+/* Portrait: allow scrolling on short screens instead of cutting controls off.
+   Preview gets the full usable width; a large shutter and D-pad sit together. */
+@media (orientation: portrait), (max-width: 680px) {
+  html, body { height: auto; min-height: 100%; overflow: auto; }
+  #app {
+    height: auto;
+    min-height: 100dvh;
+    align-items: flex-start;
+    padding: max(4px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
+  }
+  .dc-camera { height: auto; min-height: min(100dvh, 800px); max-height: none; max-width: 540px; }
+  .dc-top-plate { min-height: 52px; padding: 7px 10px; }
+  .dc-top-controls { gap: 5px; }
+  .dc-top-controls .dc-btn { min-height: 40px; min-width: 46px; padding: 6px 8px; }
+  .dc-top-controls .dc-btn-power { font-size: 10px; }
+  .dc-rear {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    gap: 8px;
+    padding: 6px 7px 8px;
+    min-height: 0;
+  }
+  .dc-lcd-bezel { height: auto; padding: 4px; }
+  .dc-lcd { width: 100%; height: auto; max-height: none; aspect-ratio: 4 / 3; }
+  .dc-deck {
+    height: auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: 'zoom zoom' 'dial dial' 'functions functions' 'shutter dpad';
+    align-content: space-evenly;
+    align-items: center;
+    gap: 9px;
+    padding: 8px;
+  }
+  .dc-zoom-rocker { grid-area: zoom; }
+  .dc-zoom-btn { min-height: 40px; font-size: 15px; }
+  .dc-zoom-readout { font-size: 13px; }
+  .dc-dial-wrap { grid-area: dial; gap: 6px; padding: 5px; }
+  .dc-dial { width: 48px; height: 48px; }
+  .dc-mode-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .dc-mode-chip { min-height: 31px; padding: 2px 1px; font-size: 9px; }
+  .dc-fn-grid { grid-area: functions; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+  .dc-fn-btn { min-height: 43px; font-size: 12px; padding: 6px 2px; }
+  .dc-portrait-shutter-row {
+    grid-area: shutter;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .dc-portrait-shutter-row > div { display: none; }
+  .dc-portrait-shutter-row .dc-btn-shutter {
+    width: 90px; height: 90px;
+    border-radius: 50%;
+    border: 3px solid #53504a;
+    font-size: 14px;
+    background: radial-gradient(circle at 38% 27%, #fffdf8, #d5d0c8 59%, #aaa49a 100%);
+  }
+  .dc-portrait-shutter-row .dc-btn-shutter[data-rec="true"] { background: radial-gradient(circle at 38% 27%, #f7878c, #c82836 75%); }
+  .dc-dpad-zone { grid-area: dpad; }
+  .dc-dpad { width: 122px; height: 122px; }
+  .dc-menu { font-size: 12px; }
+  .dc-menu-tab { min-height: 36px; font-size: 11px; padding: 5px 9px; }
+  .dc-menu-row { min-height: 34px; padding: 5px 8px; }
+  .dc-menu-footer .dc-lcd-btn, .dc-gallery-toolbar .dc-lcd-btn { min-height: 32px; }
+  .dc-hud { padding: 5px; }
+  .dc-pill { font-size: 10px; }
+}
+
+/* Landscape phone: no clipped LCD or deck when the available height is small. */
+@media (max-height: 520px) and (orientation: landscape) and (min-width: 681px) {
+  #app { height: 100dvh; padding: 4px; }
+  .dc-camera { width: 100%; height: 100%; min-height: 0; max-height: 100%; }
+  .dc-top-plate { min-height: 39px; padding: 3px 9px; }
+  .dc-top-controls .dc-btn { min-height: 31px; }
+  .dc-rear { grid-template-columns: minmax(0,1fr) clamp(228px, 33vw, 300px); gap: 7px; padding: 5px; }
+  .dc-lcd-bezel { height: 100%; min-height: 0; padding: 4px; }
+  .dc-lcd { height: 100%; max-height: 100%; width: auto; max-width: 100%; aspect-ratio: 4 / 3; }
+  .dc-deck { height: 100%; min-height: 0; padding: 5px; gap: 4px; justify-content: space-evenly; }
+  .dc-zoom-btn { min-height: 28px; }
+  .dc-mode-chip { min-height: 22px; }
+  .dc-fn-btn { min-height: 31px; }
+  .dc-dpad { width: 94px; height: 94px; }
+}

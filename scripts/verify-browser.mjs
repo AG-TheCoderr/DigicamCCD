@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -249,14 +250,43 @@ async function main() {
     // Let a few live frames render to the LCD canvas
     await new Promise((r) => setTimeout(r, 500));
 
+    // Actual rendered validation: hidden overlays must not cover the viewfinder.
+    // Read real canvas pixels from Chromium's synthetic camera stream, never an injected UI mock.
+    await waitFor(cdp, `(() => {
+      const c = document.querySelector('.dc-canvas');
+      const ctx = c?.getContext('2d');
+      if (!ctx || !c.width || !c.height) return false;
+      const data = ctx.getImageData(0,0,c.width,c.height).data;
+      for(let i=0;i<data.length;i+=4) if(data[i+3] && (data[i] || data[i+1] || data[i+2])) return true;
+      return false;
+    })()`, 12000);
+    const verifyPreviewLayout = async () => {
+      const result = await cdp.eval(`(() => {
+        const lcd = document.querySelector('.dc-lcd');
+        const r = lcd.getBoundingClientRect();
+        const center = document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+        const overlays = [...document.querySelectorAll('.dc-lcd [hidden]')].map(e=>({name:e.className,display:getComputedStyle(e).display}));
+        const controls = [...document.querySelectorAll('[data-action="shutter"], [data-action="menu"], [data-action="play"], [data-dpad="confirm"]')].filter(e=>getComputedStyle(e).display!=='none' && e.getClientRects().length).map(e=>({name:e.getAttribute('data-action')||e.getAttribute('data-dpad'),rect:e.getBoundingClientRect().toJSON()}));
+        return {center:center?.className,overlays,controls,width:innerWidth,height:innerHeight,scrollWidth:document.documentElement.scrollWidth};
+      })()`);
+      assert.equal(result.center, 'dc-canvas', 'LCD center is covered instead of showing the preview');
+      assert.ok(result.overlays.every(x=>x.display==='none'), JSON.stringify(result.overlays));
+      assert.ok(result.controls.some(x=>x.name==='shutter'),'No visible shutter');
+      assert.ok(result.controls.every(x=>x.rect.x>=0 && x.rect.right<=result.width+1 && x.rect.y>=0 && x.rect.bottom<=result.height+1), JSON.stringify(result.controls));
+      assert.ok(result.scrollWidth<=result.width+1,'Horizontal overflow');
+      return result;
+    };
     // Screenshot 1: Desktop 1366x768 live viewfinder
     results.desktopLive = await snapPng(cdp, 1366, 768, 'desktop-1366x768.png', false);
+    results.desktopPreview = await verifyPreviewLayout();
 
     // Screenshot 2: Landscape Phone 844x390
     results.landscapePhone = await snapPng(cdp, 844, 390, 'landscape-844x390.png', true);
+    results.landscapePreview = await verifyPreviewLayout();
 
     // Screenshot 3: Portrait Phone 390x844
     results.portraitPhone = await snapPng(cdp, 390, 844, 'portrait-390x844.png', true);
+    results.portraitPreview = await verifyPreviewLayout();
 
     // Reset to desktop for interactive tests & Menu screenshot
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
@@ -268,6 +298,13 @@ async function main() {
     results.desktopMenu = await snapPng(cdp, 1366, 768, 'desktop-menu-1366x768.png', false);
     await cdp.eval(`document.querySelector('[data-action="back"]').click()`);
     await waitFor(cdp, `window.__DIGICAM_APP__.controller.getSnapshot().menu.open === false`);
+
+    await verifyPreviewLayout();
+    if (process.argv.includes('--preview-only')) {
+      console.log(JSON.stringify(results,null,2));
+      server.close();
+      return;
+    }
 
     // Capture a real photo through Skin 01 shutter button (simulated pointerdown/pointerup)
     await cdp.eval(`(async () => {

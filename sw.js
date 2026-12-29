@@ -1,6 +1,6 @@
 /* DIGICAMCCD Offline PWA Service Worker — Versioned App-Scoped Cache */
 const CACHE_PREFIX = 'digicamccd-static-';
-const CACHE_NAME = `${CACHE_PREFIX}v1.1.0`;
+const CACHE_NAME = `${CACHE_PREFIX}v1.1.1`;
 
 const PRECACHE_ASSETS = [
   './',
@@ -53,7 +53,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_ASSETS))
+      .then((cache) => cache.addAll(PRECACHE_ASSETS.map(path => new Request(new URL(path, self.registration.scope), { cache: 'reload' }))))
       .then(() => self.skipWaiting()),
   );
 });
@@ -78,10 +78,10 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope)) return;
 
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((cached) => {
+    caches.open(CACHE_NAME).then(cache => cache.match(req, { ignoreSearch: true })).then((cached) => {
       if (cached) return cached;
       return fetch(req)
         .then((res) => {
@@ -93,7 +93,7 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(() => {
           if (req.mode === 'navigate') {
-            return caches.match('./index.html');
+            return caches.open(CACHE_NAME).then(cache => cache.match('./index.html'));
           }
           return new Response('Offline', { status: 503 });
         });
