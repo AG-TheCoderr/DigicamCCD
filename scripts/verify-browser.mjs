@@ -166,7 +166,7 @@ class MiniCdp {
 }
 
 async function launchChrome(port, userDataDir, extraArgs = []) {
-  const bin = fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : '/usr/bin/google-chrome';
+  const bin = process.env.CHROME_BIN || (fs.existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : '/usr/bin/chromium');
   const proc = spawn(
     bin,
     [
@@ -174,18 +174,24 @@ async function launchChrome(port, userDataDir, extraArgs = []) {
       '--no-sandbox',
       '--disable-gpu',
       '--disable-dev-shm-usage',
-      `--remote-debugging-port=${port}`,
+      '--remote-debugging-port=0',
       `--user-data-dir=${userDataDir}`,
       ...extraArgs,
       'about:blank',
     ],
-    { stdio: 'ignore' },
+    { stdio: ['ignore','ignore','pipe'] },
   );
+  let stderr = '';
+  proc.stderr.on('data', b => { stderr = (stderr + b.toString()).slice(-3000); });
+  let spawnError;
+  proc.on('error', e => { spawnError=e; });
 
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 120; i++) {
     await new Promise((r) => setTimeout(r, 150));
     try {
-      const res = await fetch(`http://127.0.0.1:${port}/json/list`);
+      if (spawnError || proc.exitCode !== null) break;
+      const actualPort = Number(fs.readFileSync(path.join(userDataDir,'DevToolsActivePort'),'utf8').split('\n')[0]);
+      const res = await fetch(`http://127.0.0.1:${actualPort}/json/list`);
       const targets = await res.json();
       const page = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
       if (page) return { proc, wsUrl: page.webSocketDebuggerUrl };
@@ -194,7 +200,7 @@ async function launchChrome(port, userDataDir, extraArgs = []) {
     }
   }
   proc.kill('SIGKILL');
-  throw new Error('Failed to connect to headless Chromium');
+  throw new Error('Failed to connect to headless Chromium: '+(spawnError?.message||stderr||String(proc.exitCode)));
 }
 
 async function waitFor(cdp, expr, timeoutMs = 10000) {
